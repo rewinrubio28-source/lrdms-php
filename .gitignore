@@ -19,6 +19,27 @@ __pycache__/
 # Local overrides / secrets
 config/local.php
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+
+# Python virtual environments anywhere in the tree
+venv/
+.venv/
+
+# Database dumps (sql/*.sql schema files stay tracked; dumps never)
+*.sql.gz
+*.sql.zip
+dump*.sql
+*_dump.sql
+*.dump
+
+# Local AI-assistant settings (may hold tokens or local paths)
+.claude/settings.local.json
 
 # OS / editor cruft
 .DS_Store
