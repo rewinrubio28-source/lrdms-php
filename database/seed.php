@@ -2,16 +2,18 @@
 /**
  * One-time seed script.
  *
- * Run this once in your browser AFTER importing sql/schema.sql, e.g.:
- *   http://localhost/lrdms-php/database/seed.php
+ * Run this once from the command line AFTER importing sql/schema.sql:
+ *   php database/seed.php
  *
- * It creates demo accounts with properly hashed passwords (PHP's
- * password_hash() has to run in PHP — it can't be pre-written into the
- * .sql file) and a few sample documents so every module has something
- * to show on first run.
+ * It creates demo accounts and a few sample documents so every module has
+ * something to show on first run. LOCAL DEMO USE ONLY — never run it
+ * against a live database.
  *
- * Delete this file, or move it outside the web root, once you're done.
+ * Each new account gets a random password, printed once to the terminal
+ * and never stored anywhere else. Accounts must change their password at
+ * first sign-in. Existing accounts are left unchanged.
  */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__ . '/../config/database.php';
 $pdo = get_db();
 
@@ -35,27 +37,31 @@ foreach ($expectedRoles as $roleName) {
     }
 }
 if ($missingRoles) {
-    http_response_code(500);
-    echo '<h2>Missing roles — import schema.sql first</h2>';
-    echo '<p>The following roles do not exist in the database. You need to (re)import <code>sql/schema.sql</code> via phpMyAdmin before running this seed script:</p>';
-    echo '<ul>';
-    foreach ($missingRoles as $r) echo '<li><code>' . htmlspecialchars($r) . '</code></li>';
-    echo '</ul>';
-    echo '<p>If you just updated the codebase, the schema has changed — drop the database and re-import schema.sql, or run the migration if upgrading.</p>';
-    exit;
+    fwrite(STDERR, "Missing roles — import sql/schema.sql first: " . implode(', ', $missingRoles) . "\n");
+    fwrite(STDERR, "If you just updated the codebase, re-import schema.sql or run the migrations.\n");
+    exit(1);
 }
 
-// [username, full name, password, role name, committee name or null]
+/** Random demo password: 20 characters from an unambiguous alphabet (meets the 15+ policy). */
+function seed_random_password(): string {
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    $password = '';
+    for ($i = 0; $i < 20; $i++) $password .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+    return $password;
+}
+
+// [username, full name, role name, committee name or null]
 $demoUsers = [
-    ['superadmin',         'Juan Dela Cruz (Super Admin)',       'superadmin123', 'Super Admin',         null],
-    ['admin',              'Ana Dela Cruz (Administrator)',      'admin123',      'Administrator',       null],
-    ['rofficer',           'Ramon Santos (Records Officer)',     'password123',   'Records Officer',     null],
-    ['staff',              'Liza Dizon (Legislative Staff)',     'password123',   'Legislative Staff',   null],
-    ['secretary',          'Mark Cruz (Committee Secretary)',    'password123',   'Committee Secretary', 'Committee on Transportation'],
+    ['superadmin',         'Juan Dela Cruz (Super Admin)',       'Super Admin',         null],
+    ['admin',              'Ana Dela Cruz (Administrator)',      'Administrator',       null],
+    ['rofficer',           'Ramon Santos (Records Officer)',     'Records Officer',     null],
+    ['staff',              'Liza Dizon (Legislative Staff)',     'Legislative Staff',   null],
+    ['secretary',          'Mark Cruz (Committee Secretary)',    'Committee Secretary', 'Committee on Transportation'],
 ];
 
 $createdIds = [];
-foreach ($demoUsers as [$username, $fullName, $password, $roleName, $committeeName]) {
+$newCredentials = []; // [username, password, role] — printed once below, never stored
+foreach ($demoUsers as [$username, $fullName, $roleName, $committeeName]) {
     $check = $pdo->prepare('SELECT id FROM users WHERE username = ?');
     $check->execute([$username]);
     $existingId = $check->fetchColumn();
@@ -71,8 +77,9 @@ foreach ($demoUsers as [$username, $fullName, $password, $roleName, $committeeNa
         continue;
     }
 
+    $password = seed_random_password();
     $stmt = $pdo->prepare(
-        'INSERT INTO users (full_name, username, password_hash, role_id, committee_id) VALUES (?,?,?,?,?)'
+        'INSERT INTO users (full_name, username, password_hash, role_id, committee_id, must_change_password) VALUES (?,?,?,?,?,1)'
     );
     $stmt->execute([
         $fullName,
@@ -82,6 +89,7 @@ foreach ($demoUsers as [$username, $fullName, $password, $roleName, $committeeNa
         $committeeName ? committee_id($pdo, $committeeName) : null,
     ]);
     $createdIds[$username] = $pdo->lastInsertId();
+    $newCredentials[] = [$username, $password, $roleName];
 }
 
 // ------------------------------------------------------------
@@ -162,19 +170,15 @@ if ($count == 0) {
     $pdo->prepare('UPDATE documents SET next_version_id = ? WHERE id = ?')->execute([$newId, $oldId]);
     $pdo->prepare('UPDATE documents SET previous_version_id = ? WHERE id = ?')->execute([$oldId, $newId]);
 }
-?>
-<!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>LRDMS — Seed complete</title>
-<style>body{font-family:sans-serif; max-width:520px; margin:60px auto; color:#333;} code{background:#eee; padding:1px 5px; border-radius:3px;} li{margin-bottom:4px;}</style>
-</head><body>
-<h2>Seed complete ✅</h2>
-<p>Demo accounts (username / password):</p>
-<ul>
-<?php foreach ($demoUsers as [$username, $fullName, $password, $roleName, $committeeName]): ?>
-  <li><strong><?= htmlspecialchars($username) ?></strong> / <?= htmlspecialchars($password) ?> — <?= htmlspecialchars($roleName) ?></li>
-<?php endforeach; ?>
-</ul>
-<p><strong>system.integration</strong> — reserved account, not a login (used as owner_id for documents auto-ingested via <code>api/upload_document.php</code>).</p>
-<p><a href="../login.php">Go to login →</a></p>
-<p style="color:#C62828;"><strong>Delete this file (database/seed.php), or move it outside the web root, once you're done with it.</strong></p>
-</body></html>
+
+echo "Seed complete.\n\n";
+if ($newCredentials) {
+    echo "New demo accounts — copy these passwords now, they are shown only once.\n";
+    echo "Each account must change its password at first sign-in.\n\n";
+    foreach ($newCredentials as [$username, $password, $roleName]) {
+        printf("  %-12s %s  (%s)\n", $username, $password, $roleName);
+    }
+} else {
+    echo "All demo accounts already existed; their passwords were not changed.\n";
+}
+echo "\nsystem.integration is a reserved account with login disabled (owner of API-ingested documents).\n";
