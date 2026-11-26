@@ -23,8 +23,8 @@ Built with **native PHP, MySQL, and Bootstrap 5** — no framework, per the proj
 2. **Start Apache and MySQL** from the XAMPP control panel.
 3. **Create the database**: open phpMyAdmin (`http://localhost/phpmyadmin`), go to *Import*, and import `sql/schema.sql`. This creates the `lrdms_db` database, all tables, and static lookup data (roles, permissions, committees).
 4. **Check `config/database.php`** — the defaults (`localhost` / `root` / no password) match a stock XAMPP install. Change them if yours is different.
-5. **Run the seed script once**, in your browser: `http://localhost/lrdms-php/database/seed.php`. This creates demo user accounts (with real hashed passwords — that has to happen in PHP, not in the SQL file) and a handful of sample documents.
-6. **Delete or move `database/seed.php`** out of the web root once you've run it — it's not something you want reachable in a real deployment.
+5. **Run the seed script once** from the project folder: `php database/seed.php` (it refuses to run from a browser). This creates demo user accounts and a handful of sample documents. Each account gets a **random password that is printed once** in the terminal — copy them then. Every demo account must change its password at first sign-in.
+6. **Never run the seed script against a live/production database.** It is for local demos only.
 7. Go to `http://localhost/lrdms-php/public.php` and sign in.
 
 ### Password reset email setup
@@ -56,21 +56,25 @@ before accepting new records.
 
 ### Demo accounts (created by seed.php)
 
-| Username | Password | Role |
-|---|---|---|
-| `superadmin` | `superadmin123` | Super Admin |
-| `admin` | `admin123` | Administrator |
-| `rofficer` | `password123` | Records Officer |
-| `staff` | `password123` | Legislative Staff |
-| `secretary` | `password123` | Committee Secretary |
-| `system.integration` | `admin123` | Administrator (reserved for API pushes — don't log in as this one) |
+| Username | Role |
+|---|---|
+| `superadmin` | Super Admin |
+| `admin` | Administrator |
+| `rofficer` | Records Officer |
+| `staff` | Legislative Staff |
+| `secretary` | Committee Secretary |
+| `system.integration` | Reserved, login disabled (owner of documents pushed through the API) |
+
+Passwords are generated randomly by `seed.php` and shown only once in its
+output. No passwords are stored in this repository. Re-running the script
+does not change passwords of accounts that already exist.
 
 ## Folder structure
 
 ```
 lrdms-php/
 ├── sql/schema.sql            → run first, in phpMyAdmin
-├── database/seed.php         → run once, in your browser, then delete
+├── database/seed.php         → local demo data only: php database/seed.php
 ├── config/database.php       → PDO connection settings
 ├── includes/
 │   ├── auth.php              → session login/logout
