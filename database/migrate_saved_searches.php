@@ -13,6 +13,7 @@
  * installs that import sql/schema.sql AFTER this feature was merged into
  * it will already have the table and this migration becomes a no-op.
  */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; } // CLI-only: php database/migrate_saved_searches.php
 require_once __DIR__ . '/../config/database.php';
 $pdo = get_db();
 

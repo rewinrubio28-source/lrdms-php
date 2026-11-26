@@ -15,6 +15,7 @@
  * installs that import sql/schema.sql AFTER this fix was merged into it
  * will already have the column and this migration becomes a no-op.
  */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; } // CLI-only: php database/migrate_document_description.php
 require_once __DIR__ . '/../config/database.php';
 $pdo = get_db();
 

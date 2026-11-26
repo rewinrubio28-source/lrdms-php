@@ -18,6 +18,7 @@
  * upgrade is deployed. Fresh installs get everything from sql/schema.sql
  * and do not need this file.
  */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; } // CLI-only: php database/migrate.php
 require_once __DIR__ . '/../config/database.php';
 $pdo = get_db();
 
