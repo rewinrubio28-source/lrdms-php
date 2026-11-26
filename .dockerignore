@@ -1,5 +1,6 @@
 .git
 .gitignore
+.github/
 docs/
 sql/*
 !sql/ocr_jobs.sql
@@ -10,6 +11,7 @@ uploads/*
 !uploads/.gitkeep
 !uploads/.htaccess
 .env
+.env.*
 config/database.php
 config/email.php
 config/local.php
@@ -18,3 +20,18 @@ backups/*
 !backups/.htaccess
 .runtime/*
 !.runtime/.htaccess
+
+# Local dependency folders (the image installs its own vendor/ in stage 1)
+vendor/
+venv/
+.venv/
+
+# Test and demo-seed scripts are not needed at runtime and must not ship.
+# database/upgrade.php only runs database/migrate_*.php.
+# database/seed.php is kept so a brand-new install can still be bootstrapped
+# from the CLI (it creates the reserved system.integration account).
+tests_*.php
+database/test_*
+database/seed_*.php
+ocr_service/test_*.py
+bert_service/test_*.py
