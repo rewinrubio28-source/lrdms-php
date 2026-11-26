@@ -35,6 +35,8 @@ if (substr($__ocrUrl, -4) !== '/ocr') {
 }
 define('OCR_SERVICE_URL', $__ocrUrl);
 unset($__ocrUrl);
+// Optional shared secret - must match OCR_API_KEY on the OCR service.
+define('OCR_API_KEY', (string) env_optional('OCR_API_KEY', ''));
 
 /**
  * Run real OCR on a file already saved to disk.
@@ -106,6 +108,7 @@ function ocr_service_request($filePath, $originalFileName, array $extraFields = 
     $ch = curl_init(OCR_SERVICE_URL);
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, $fields);
+    if (OCR_API_KEY !== '') curl_setopt($ch, CURLOPT_HTTPHEADER, ['X-API-Key: ' . OCR_API_KEY]);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10); // fail fast if the service can't be reached
     curl_setopt($ch, CURLOPT_TIMEOUT, 100);       // per request (one page by default for PDFs)

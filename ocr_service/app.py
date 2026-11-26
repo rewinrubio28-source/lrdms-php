@@ -21,6 +21,7 @@ hosting platform) it reads the PORT environment variable and is served
 by gunicorn (see Dockerfile).
 """
 
+import hmac
 import os
 import tempfile
 
@@ -35,6 +36,14 @@ import pytesseract
 from layout import layout_text
 
 app = Flask(__name__)
+
+# Reject oversized uploads before they are buffered (HTTP 413). The PHP app
+# already caps documents at 25 MB; this keeps a direct caller from sending more.
+app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("OCR_MAX_UPLOAD_MB", "30")) * 1024 * 1024
+
+# Optional shared secret. When set, /ocr requires a matching X-API-Key header
+# (the PHP app sends it when its own OCR_API_KEY is set to the same value).
+OCR_API_KEY = os.environ.get("OCR_API_KEY", "")
 
 # Only needed on Windows (local dev). On Linux/Docker, tesseract is on PATH.
 if os.name == "nt":
@@ -144,6 +153,8 @@ def health():
 
 @app.route("/ocr", methods=["POST"])
 def ocr():
+    if OCR_API_KEY and not hmac.compare_digest(request.headers.get("X-API-Key", ""), OCR_API_KEY):
+        return jsonify({"error": "Unauthorized."}), 401
     if "file" not in request.files:
         return jsonify({"error": "No file field in the request."}), 400
 

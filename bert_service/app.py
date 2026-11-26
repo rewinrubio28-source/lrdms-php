@@ -27,6 +27,7 @@ Environment variables (all optional, defaults suit local XAMPP):
 """
 
 import hashlib
+import hmac
 import os
 import threading
 import time
@@ -170,7 +171,7 @@ def health():
 @app.route("/search", methods=["POST"])
 def search():
     started = time.perf_counter()
-    if BERT_API_KEY and request.headers.get("X-API-Key", "") != BERT_API_KEY:
+    if BERT_API_KEY and not hmac.compare_digest(request.headers.get("X-API-Key", ""), BERT_API_KEY):
         return jsonify({"error": "Unauthorized."}), 401
 
     payload = request.get_json(silent=True) or {}
